@@ -1,0 +1,88 @@
+name: Release WinClean (Velopack + GitHub Releases)
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Versão sem o prefixo v (ex: 1.0.1)'
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  build-and-release:
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup .NET 8
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+
+      - name: Resolve Version
+        id: ver
+        shell: pwsh
+        run: |
+          if ("${{ github.event_name }}" -eq "workflow_dispatch") {
+            $v = "${{ inputs.version }}"
+          } else {
+            $v = "${{ github.ref_name }}".TrimStart('v')
+          }
+          echo "version=$v" >> $env:GITHUB_OUTPUT
+          echo "tag=v$v" >> $env:GITHUB_OUTPUT
+
+      - name: Run unit tests
+        run: dotnet test WinClean.sln -c Release
+
+      - name: Install Velopack CLI (vpk)
+        run: dotnet tool install -g vpk
+
+      - name: Download previous release (for delta updates)
+        shell: pwsh
+        run: |
+          $repoUrl = "https://github.com/${{ github.repository }}"
+          vpk download github --repoUrl $repoUrl --token "${{ secrets.GITHUB_TOKEN }}" --outputDir Releases || echo "Primeira release - sem pacotes anteriores."
+
+      - name: Publish WPF app
+        run: |
+          dotnet publish src/WinClean/WinClean.csproj `
+            -c Release `
+            -r win-x64 `
+            --self-contained false `
+            -p:Version=${{ steps.ver.outputs.version }} `
+            -p:AssemblyVersion=${{ steps.ver.outputs.version }}.0 `
+            -p:FileVersion=${{ steps.ver.outputs.version }}.0 `
+            -o publish/win-x64
+
+      - name: Pack with Velopack
+        run: |
+          vpk pack `
+            --packId WinClean `
+            --packVersion ${{ steps.ver.outputs.version }} `
+            --packDir publish/win-x64 `
+            --mainExe WinClean.exe `
+            --runtime win-x64 `
+            --framework net8.0-x64-desktop `
+            --packTitle "WinClean" `
+            --packAuthors "WinClean" `
+            --outputDir Releases
+
+      - name: Upload to GitHub Releases
+        shell: pwsh
+        run: |
+          $repoUrl = "https://github.com/${{ github.repository }}"
+          vpk upload github `
+            --repoUrl $repoUrl `
+            --token "${{ secrets.GITHUB_TOKEN }}" `
+            --outputDir Releases `
+            --releaseName "WinClean ${{ steps.ver.outputs.tag }}" `
+            --tag "${{ steps.ver.outputs.tag }}" `
+            --publish
