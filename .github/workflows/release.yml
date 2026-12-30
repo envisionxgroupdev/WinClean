@@ -46,10 +46,11 @@ jobs:
         run: dotnet tool install -g vpk
 
       - name: Download previous release (for delta updates)
+        continue-on-error: true
         shell: pwsh
         run: |
           $repoUrl = "https://github.com/${{ github.repository }}"
-          vpk download github --repoUrl $repoUrl --token "${{ secrets.GITHUB_TOKEN }}" --outputDir Releases || echo "Primeira release - sem pacotes anteriores."
+          vpk download github --repoUrl $repoUrl --token "${{ secrets.GITHUB_TOKEN }}" --outputDir Releases
 
       - name: Publish WPF app
         run: |
@@ -85,4 +86,5 @@ jobs:
             --outputDir Releases `
             --releaseName "WinClean ${{ steps.ver.outputs.tag }}" `
             --tag "${{ steps.ver.outputs.tag }}" `
+            --merge `
             --publish
