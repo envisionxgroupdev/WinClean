@@ -2,16 +2,18 @@ using System.Runtime.InteropServices;
 
 namespace WinClean.Helpers;
 
-internal static class NativeMethods
+public static class NativeMethods
 {
     public const uint SHERB_NOCONFIRMATION = 0x00000001;
     public const uint SHERB_NOPROGRESSUI = 0x00000002;
     public const uint SHERB_NOSOUND = 0x00000004;
 
-    [StructLayout(LayoutKind.Sequential, Pack = 4)]
+    // Sem Pack = 4: no Windows x64 o alinhamento natural de Int64 garante cbSize = 24 bytes
+    // (e 20 bytes em x86), exigido pela API SHQueryRecycleBin.
+    [StructLayout(LayoutKind.Sequential)]
     public struct SHQUERYRBINFO
     {
-        public int cbSize;
+        public uint cbSize;
         public long i64Size;
         public long i64NumItems;
     }

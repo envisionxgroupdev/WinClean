@@ -54,6 +54,7 @@ try {
         --packVersion $Version `
         --packDir $publishDir `
         --mainExe WinClean.exe `
+        --icon "src\WinClean\Assets\winclean.ico" `
         --runtime win-x64 `
         --framework net8.0-x64-desktop `
         --packTitle "WinClean" `

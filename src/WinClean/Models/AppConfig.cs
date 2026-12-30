@@ -10,8 +10,6 @@ public sealed class AppConfig
 
 public sealed class UpdateSettings
 {
-    public string GitHubRepoUrl { get; set; } = "https://github.com/envisionxgroupdev/WinClean";
-    public string LocalFeedPath { get; set; } = string.Empty;
     public bool AutoCheckOnStartup { get; set; } = true;
     public bool AutoDownloadAndRestart { get; set; } = true;
     public int RestartDelaySeconds { get; set; } = 5;
@@ -45,20 +43,6 @@ public static class AppConfigStore
         if (File.Exists(UserSettingsPath))
         {
             TryMergeFromFile(config, UserSettingsPath);
-        }
-
-        var envOverride = Environment.GetEnvironmentVariable("WINCLEAN_UPDATE_SOURCE");
-        if (!string.IsNullOrWhiteSpace(envOverride))
-        {
-            if (envOverride.StartsWith("https://github.com/", StringComparison.OrdinalIgnoreCase))
-            {
-                config.Update.GitHubRepoUrl = envOverride.Trim();
-                config.Update.LocalFeedPath = string.Empty;
-            }
-            else
-            {
-                config.Update.LocalFeedPath = envOverride.Trim();
-            }
         }
 
         if (config.Update.RestartDelaySeconds < 2)
@@ -96,10 +80,6 @@ public static class AppConfigStore
             var loaded = JsonSerializer.Deserialize<AppConfig>(json, JsonOptions);
             if (loaded?.Update is null) return;
 
-            if (!string.IsNullOrWhiteSpace(loaded.Update.GitHubRepoUrl))
-                target.Update.GitHubRepoUrl = loaded.Update.GitHubRepoUrl;
-
-            target.Update.LocalFeedPath = loaded.Update.LocalFeedPath ?? string.Empty;
             target.Update.AutoCheckOnStartup = loaded.Update.AutoCheckOnStartup;
             target.Update.AutoDownloadAndRestart = loaded.Update.AutoDownloadAndRestart;
             target.Update.RestartDelaySeconds = loaded.Update.RestartDelaySeconds;

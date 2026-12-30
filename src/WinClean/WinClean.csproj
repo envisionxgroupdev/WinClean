@@ -9,14 +9,19 @@
     <StartupObject>WinClean.Program</StartupObject>
     <AssemblyName>WinClean</AssemblyName>
     <RootNamespace>WinClean</RootNamespace>
-    <Version>1.0.0</Version>
-    <AssemblyVersion>1.0.0.0</AssemblyVersion>
-    <FileVersion>1.0.0.0</FileVersion>
+    <Version>1.0.1</Version>
+    <AssemblyVersion>1.0.1.0</AssemblyVersion>
+    <FileVersion>1.0.1.0</FileVersion>
     <Product>WinClean</Product>
     <Description>Aplicativo leve de limpeza e otimização para Windows com auto-update.</Description>
     <Company>WinClean</Company>
+    <ApplicationIcon>Assets\winclean.ico</ApplicationIcon>
     <ApplicationManifest>app.manifest</ApplicationManifest>
   </PropertyGroup>
+
+  <ItemGroup>
+    <Resource Include="Assets\winclean.ico" />
+  </ItemGroup>
 
   <ItemGroup>
     <PackageReference Include="Velopack" Version="1.2.161" />

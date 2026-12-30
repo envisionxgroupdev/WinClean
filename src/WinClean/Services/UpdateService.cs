@@ -26,6 +26,8 @@ public sealed record UpdateStatusEventArgs(
 
 public sealed class UpdateService
 {
+    private const string InternalReleaseEndpoint = "https://github.com/envisionxgroupdev/WinClean";
+
     private readonly AppConfig _config;
     private UpdateManager? _manager;
     private UpdateInfo? _pendingUpdate;
@@ -55,18 +57,7 @@ public sealed class UpdateService
             }
 
             var v = Assembly.GetExecutingAssembly().GetName().Version;
-            return v is not null ? $"v{v.Major}.{v.Minor}.{v.Build}" : "v1.0.0";
-        }
-    }
-
-    public string ActiveSourceDescription
-    {
-        get
-        {
-            if (!string.IsNullOrWhiteSpace(_config.Update.LocalFeedPath))
-                return $"Feed local: {_config.Update.LocalFeedPath}";
-
-            return $"GitHub Releases: {_config.Update.GitHubRepoUrl}";
+            return v is not null ? $"v{v.Major}.{v.Minor}.{v.Build}" : "v1.0.1";
         }
     }
 
@@ -87,12 +78,6 @@ public sealed class UpdateService
 
     public bool HasPendingUpdate => _pendingUpdate is not null;
 
-    public static bool IsPlaceholderRepo(string? repoUrl)
-    {
-        if (string.IsNullOrWhiteSpace(repoUrl)) return true;
-        return repoUrl.Contains("SEU-USUARIO", StringComparison.OrdinalIgnoreCase);
-    }
-
     public async Task CheckAndDownloadIfAvailableAsync(bool autoDownload, CancellationToken cancellationToken = default)
     {
         Emit(UpdateState.Checking, "Verificando novas versões...");
@@ -102,7 +87,7 @@ public sealed class UpdateService
             var mgr = TryCreateManager();
             if (mgr is null)
             {
-                Emit(UpdateState.Error, "Configure o repositório GitHub ou um feed local em appsettings.json para ativar o auto-update.");
+                Emit(UpdateState.Error, "Serviço de atualização indisponível no momento.");
                 return;
             }
 
@@ -110,7 +95,7 @@ public sealed class UpdateService
             {
                 Emit(
                     UpdateState.DevMode,
-                    "Modo desenvolvimento ativo. Instale pelo Setup.exe gerado pelo script de release para testar o auto-update completo.");
+                    "Instale o aplicativo usando o instalador oficial para habilitar as atualizações automáticas.");
                 return;
             }
 
@@ -120,7 +105,7 @@ public sealed class UpdateService
             if (updateInfo is null)
             {
                 _pendingUpdate = null;
-                Emit(UpdateState.UpToDate, $"Você já está na versão mais recente ({CurrentVersionDisplay}).");
+                Emit(UpdateState.UpToDate, $"Seu WinClean já está atualizado ({CurrentVersionDisplay}).");
                 return;
             }
 
@@ -157,9 +142,10 @@ public sealed class UpdateService
         {
             Emit(UpdateState.Idle, "Verificação de atualização cancelada.");
         }
-        catch (Exception ex)
+        catch
         {
-            Emit(UpdateState.Error, $"Não foi possível verificar atualizações: {ex.Message}");
+            // Never expose raw server/repository URLs in user-facing error messages
+            Emit(UpdateState.Error, "Não foi possível verificar atualizações agora. Verifique sua conexão com a internet e tente novamente.");
         }
     }
 
@@ -194,12 +180,6 @@ public sealed class UpdateService
         _manager.WaitExitThenApplyUpdates(_pendingUpdate, silent: true, restart: false);
     }
 
-    public void ResetSource()
-    {
-        _manager = null;
-        _pendingUpdate = null;
-    }
-
     private UpdateManager? TryCreateManager()
     {
         if (_manager is not null)
@@ -215,30 +195,25 @@ public sealed class UpdateService
 
     private IUpdateSource? ResolveUpdateSource()
     {
-        var localFeed = _config.Update.LocalFeedPath?.Trim();
-        if (!string.IsNullOrWhiteSpace(localFeed))
+        // Optional developer-only override via environment variable (never shown in UI)
+        var envOverride = Environment.GetEnvironmentVariable("WINCLEAN_UPDATE_SOURCE")?.Trim();
+        if (!string.IsNullOrWhiteSpace(envOverride))
         {
-            if (Uri.TryCreate(localFeed, UriKind.Absolute, out var uri) &&
+            if (Uri.TryCreate(envOverride, UriKind.Absolute, out var uri) &&
                 (uri.Scheme == Uri.UriSchemeHttp || uri.Scheme == Uri.UriSchemeHttps))
             {
-                return new SimpleWebSource(localFeed);
+                return uri.Host.Contains("github.com", StringComparison.OrdinalIgnoreCase)
+                    ? new GithubSource(envOverride, accessToken: null, prerelease: _config.Update.IncludePrereleases)
+                    : new SimpleWebSource(envOverride);
             }
 
-            if (Directory.Exists(localFeed))
+            if (Directory.Exists(envOverride))
             {
-                return new SimpleFileSource(new DirectoryInfo(localFeed));
+                return new SimpleFileSource(new DirectoryInfo(envOverride));
             }
         }
 
-        var repoUrl = _config.Update.GitHubRepoUrl?.Trim();
-        if (!IsPlaceholderRepo(repoUrl) &&
-            Uri.TryCreate(repoUrl, UriKind.Absolute, out var ghUri) &&
-            ghUri.Host.Contains("github.com", StringComparison.OrdinalIgnoreCase))
-        {
-            return new GithubSource(repoUrl!, accessToken: null, prerelease: _config.Update.IncludePrereleases);
-        }
-
-        return null;
+        return new GithubSource(InternalReleaseEndpoint, accessToken: null, prerelease: _config.Update.IncludePrereleases);
     }
 
     private void Emit(

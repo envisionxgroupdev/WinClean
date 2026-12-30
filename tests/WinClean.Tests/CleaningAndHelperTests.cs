@@ -1,6 +1,6 @@
 using System.IO;
+using System.Runtime.InteropServices;
 using WinClean.Helpers;
-using WinClean.Models;
 using WinClean.Services;
 using Xunit;
 
@@ -62,6 +62,27 @@ public class CleaningServiceTests : IDisposable
     }
 
     [Fact]
+    public void SHQueryRecycleBinStruct_HasNativeAlignedSizeForWindows()
+    {
+        int expectedSize = Environment.Is64BitProcess ? 24 : 20;
+        Assert.Equal(expectedSize, Marshal.SizeOf<NativeMethods.SHQUERYRBINFO>());
+
+        var (bytes, count) = CleaningService.QueryRecycleBin();
+        Assert.True(bytes >= 0);
+        Assert.True(count >= 0);
+    }
+
+    [Fact]
+    public void DefaultCategories_IncludeRecycleBinBrowserAndDirectXCaches()
+    {
+        var categories = _service.CreateDefaultCategories();
+        Assert.Contains(categories, c => c.Id == CleaningService.RecycleBinId);
+        Assert.Contains(categories, c => c.Id == CleaningService.BrowserCacheId);
+        Assert.Contains(categories, c => c.Id == CleaningService.DirectXCacheId);
+        Assert.Contains(categories, c => c.Id == CleaningService.WindowsUpdateCacheId);
+    }
+
+    [Fact]
     public void ScanAndCleanDirectory_RemovesMatchingFilesAndEmptySubdirsButPreservesRoot()
     {
         var subDir = Path.Combine(_sandboxDir, "nested");
@@ -109,14 +130,6 @@ public class CleaningServiceTests : IDisposable
         Assert.Equal(1, skipped);
         Assert.True(File.Exists(lockedPath));
         Assert.False(File.Exists(freePath));
-    }
-
-    [Fact]
-    public void UpdateService_DetectsPlaceholderRepoUrl()
-    {
-        Assert.True(UpdateService.IsPlaceholderRepo("https://github.com/SEU-USUARIO/WinClean"));
-        Assert.True(UpdateService.IsPlaceholderRepo(""));
-        Assert.False(UpdateService.IsPlaceholderRepo("https://github.com/meuuser/WinClean"));
     }
 
     public void Dispose()

@@ -62,12 +62,10 @@ public partial class MainWindow : Window
     private void InitializeUiState()
     {
         TxtVersionBadge.Text = _updateService.CurrentVersionDisplay;
-        TxtUpdateSourceInfo.Text = _updateService.ActiveSourceDescription;
+        TxtUpdateVersionPill.Text = _updateService.CurrentVersionDisplay;
 
         ChkAutoCheck.IsChecked = _config.Update.AutoCheckOnStartup;
         ChkAutoInstall.IsChecked = _config.Update.AutoDownloadAndRestart;
-        TxtGitHubUrl.Text = _config.Update.GitHubRepoUrl;
-        TxtLocalFeed.Text = _config.Update.LocalFeedPath;
 
         bool isAdmin = _optimizationService.IsAdministrator();
         AdminBadge.Visibility = isAdmin ? Visibility.Visible : Visibility.Collapsed;
@@ -374,14 +372,10 @@ public partial class MainWindow : Window
     {
         _config.Update.AutoCheckOnStartup = ChkAutoCheck.IsChecked == true;
         _config.Update.AutoDownloadAndRestart = ChkAutoInstall.IsChecked == true;
-        _config.Update.GitHubRepoUrl = TxtGitHubUrl.Text.Trim();
-        _config.Update.LocalFeedPath = TxtLocalFeed.Text.Trim();
 
         AppConfigStore.SaveUserOverrides(_config);
-        _updateService.ResetSource();
-        TxtUpdateSourceInfo.Text = _updateService.ActiveSourceDescription;
-        TxtSaveFeedback.Text = "Configurações salvas!";
-        AppendLog("Configurações de atualização salvas.");
+        TxtSaveFeedback.Text = "Preferências salvas!";
+        AppendLog("Preferências de atualização salvas.");
     }
 
     private async void BtnUpdateNow_Click(object sender, RoutedEventArgs e)
